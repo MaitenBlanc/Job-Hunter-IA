@@ -33,7 +33,7 @@ Buscador y evaluador automatizado de ofertas laborales IT (Trainee, Junior y Sem
 1. Clonar el repositorio e instalar dependencias:
 
 ```bash
-git clone <url-del-repositorio>
+git clone https://github.com/MaitenBlanc/Job-Hunter-IA.git
 cd job-hunter
 npm install
 ```
