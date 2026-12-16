@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job Hunter IT</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --border: #334155;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --green: #22c55e;
+        --amber: #f59e0b;
+        --red: #ef4444;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      .container {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.6rem;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin-top: 4px;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #0f172a;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 18px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        cursor: pointer;
+        transition: opacity 0.2s;
+      }
+      .btn-primary:hover:not(:disabled) {
+        opacity: 0.9;
+      }
+      .btn-primary:disabled {
+        background: #475569;
+        color: #cbd5e1;
+        cursor: not-allowed;
+      }
+      .banner {
+        display: none;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 16px;
+        font-size: 0.92rem;
+        border: 1px solid var(--border);
+      }
+      .banner.warn {
+        display: block;
+        background: rgba(245, 158, 11, 0.12);
+        border-color: var(--amber);
+        color: #fde68a;
+      }
+      .banner.info {
+        display: block;
+        background: rgba(56, 189, 248, 0.12);
+        border-color: var(--accent);
+        color: #bae6fd;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      .filters input,
+      .filters select {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 0.9rem;
+      }
+      .filters input {
+        flex: 1;
+        min-width: 220px;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .card.discarded {
+        opacity: 0.55;
+      }
+      .card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .job-title {
+        color: var(--accent);
+        font-size: 1.1rem;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .job-title:hover {
+        text-decoration: underline;
+      }
+      .score {
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        white-space: nowrap;
+      }
+      .score.high {
+        background: rgba(34, 197, 94, 0.2);
+        color: #86efac;
+      }
+      .score.mid {
+        background: rgba(245, 158, 11, 0.2);
+        color: #fde68a;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 0.88rem;
+        margin: 4px 0 10px;
+      }
+      .reason {
+        margin: 8px 0 12px;
+        font-size: 0.93rem;
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .tag {
+        background: #0f172a;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-size: 0.78rem;
+        color: #cbd5e1;
+      }
+      .tag.missing {
+        border-color: rgba(239, 68, 68, 0.5);
+        color: #fca5a5;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      .status-btn {
+        background: transparent;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 0.82rem;
+        cursor: pointer;
+      }
+      .status-btn.active {
+        background: var(--text);
+        color: var(--bg);
+        border-color: var(--text);
+        font-weight: 700;
+      }
+      .empty {
+        text-align: center;
+        color: var(--muted);
+        padding: 40px 16px;
+        border: 1px dashed var(--border);
+        border-radius: 12px;
+      }
+
+      .header-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .btn-secondary {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-weight: 600;
+        font-size: 0.92rem;
+        cursor: pointer;
+        transition:
+          border-color 0.2s,
+          opacity 0.2s;
+      }
+      .btn-secondary:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+      .btn-secondary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <h1>Job Hunter IT</h1>
+          <div id="meta" class="meta">Cargando estado...</div>
+        </div>
+        <div class="header-actions">
+          <button id="cleanupBtn" class="btn-secondary">Limpiar vencidas</button>
+          <button id="searchBtn" class="btn-primary" disabled>Buscar nuevas ofertas</button>
+        </div>
+      </header>
+
+      <div id="banner" class="banner"></div>
+
+      <div class="filters">
+        <input
+          id="queryInput"
+          type="search"
+          placeholder="Filtrar por puesto, empresa o tecnología..."
+        />
+        <select id="statusFilter">
+          <option value="all">Todos los estados</option>
+          <option value="pending" selected>Pendientes</option>
+          <option value="applied">Postuladas</option>
+          <option value="discarded">Descartadas</option>
+        </select>
+      </div>
+
+      <div id="list" class="list"></div>
+    </div>
+
+    <script>
+      const searchBtn = document.getElementById("searchBtn");
+      const banner = document.getElementById("banner");
+      const meta = document.getElementById("meta");
+      const list = document.getElementById("list");
+      const queryInput = document.getElementById("queryInput");
+      const statusFilter = document.getElementById("statusFilter");
+      const cleanupBtn = document.getElementById("cleanupBtn");
+
+      let allMatches = [];
+
+      function showBanner(type, text) {
+        if (!text) {
+          banner.className = "banner";
+          banner.textContent = "";
+          return;
+        }
+        banner.className = `banner ${type}`;
+        banner.textContent = text;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      }
+
+      function applyStatus(status) {
+        const lastRun = status.lastRunAt
+          ? new Date(status.lastRunAt).toLocaleString("es-AR")
+          : "sin ejecuciones aún";
+        meta.textContent = `Análisis hoy: ${status.callsToday}/${status.dailyLimit} · Última búsqueda: ${lastRun}`;
+
+        searchBtn.disabled = !status.canSearch;
+        searchBtn.textContent = status.isRunning
+          ? "Buscando ofertas..."
+          : "Buscar nuevas ofertas";
+
+        if (!status.canSearch) {
+          let extra = "";
+          if (status.blockedUntil) {
+            const until = new Date(status.blockedUntil).toLocaleTimeString(
+              "es-AR",
+              {
+                hour: "2-digit",
+                minute: "2-digit",
+              },
+            );
+            extra = ` (Se reactiva a las ${until})`;
+          }
+          showBanner(
+            status.isRunning ? "info" : "warn",
+            `${status.reason}${extra}`,
+          );
+        } else if (status.lastSummary) {
+          showBanner("info", status.lastSummary);
+        } else {
+          showBanner("", "");
+        }
+      }
+
+      function renderMatches() {
+        const q = queryInput.value.trim().toLowerCase();
+        const st = statusFilter.value;
+
+        const filtered = allMatches.filter((m) => {
+          if (st !== "all" && m.status !== st) return false;
+          if (!q) return true;
+          const haystack =
+            `${m.title} ${m.company} ${m.location} ${m.stack.join(" ")}`.toLowerCase();
+          return haystack.includes(q);
+        });
+
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="empty">No hay ofertas para los filtros seleccionados.</div>`;
+          return;
+        }
+
+        list.innerHTML = filtered
+          .map((m) => {
+            const scoreClass = m.matchScore >= 80 ? "high" : "mid";
+            const date = new Date(m.foundAt).toLocaleDateString("es-AR");
+            const stackHtml = m.stack
+              .map((s) => `<span class="tag">${escapeHtml(s)}</span>`)
+              .join("");
+            const missingHtml = (m.missingSkills || [])
+              .map(
+                (s) =>
+                  `<span class="tag missing">Falta: ${escapeHtml(s)}</span>`,
+              )
+              .join("");
+
+            return `
+              <article class="card ${m.status === "discarded" ? "discarded" : ""}">
+                <div class="card-top">
+                  <a class="job-title" href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer">
+                    ${escapeHtml(m.title)}
+                  </a>
+                  <span class="score ${scoreClass}">${m.matchScore}/100</span>
+                </div>
+                <div class="sub">
+                  ${escapeHtml(m.company)} · ${escapeHtml(m.location)} · ${escapeHtml(m.seniority)} · ${escapeHtml(m.modality)} · Inglés: ${escapeHtml(m.englishLevel)} · ${date}
+                </div>
+                <p class="reason">${escapeHtml(m.reason)}</p>
+                <div class="tags">${stackHtml}${missingHtml}</div>
+                <div class="actions">
+                  ${["pending", "applied", "discarded"]
+                    .map((s) => {
+                      const labels = {
+                        pending: "Pendiente",
+                        applied: "Postulada",
+                        discarded: "Descartada",
+                      };
+                      return `<button class="status-btn ${m.status === s ? "active" : ""}" data-id="${escapeHtml(m.id)}" data-status="${s}">${labels[s]}</button>`;
+                    })
+                    .join("")}
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      async function loadAll() {
+        const [statusRes, matchesRes] = await Promise.all([
+          fetch("/api/status"),
+          fetch("/api/matches"),
+        ]);
+        applyStatus(await statusRes.json());
+        allMatches = await matchesRes.json();
+        renderMatches();
+      }
+
+      searchBtn.addEventListener("click", async () => {
+        searchBtn.disabled = true;
+        searchBtn.textContent = "Buscando ofertas...";
+        showBanner(
+          "info",
+          "Consultando portales y evaluando vacantes con Gemini. Puede tardar ~1 minuto...",
+        );
+
+        try {
+          const res = await fetch("/api/search", { method: "POST" });
+          const data = await res.json();
+          if (data.availability) applyStatus(data.availability);
+          const matchesRes = await fetch("/api/matches");
+          allMatches = await matchesRes.json();
+          renderMatches();
+        } catch {
+          showBanner("warn", "No se pudo conectar con el servidor local.");
+          searchBtn.disabled = false;
+          searchBtn.textContent = "Buscar nuevas ofertas";
+        }
+      });
+
+      cleanupBtn.addEventListener("click", async () => {
+        cleanupBtn.disabled = true;
+        cleanupBtn.textContent = "Verificando links...";
+        showBanner("info", "Revisando si alguna oferta pendiente fue cerrada o pausada (0 tokens)...");
+
+        try {
+          const res = await fetch("/api/matches/cleanup", { method: "POST" });
+          const data = await res.json();
+
+          if (!res.ok) {
+            showBanner("warn", data.error || "No se pudo completar la verificación.");
+            return;
+          }
+
+          const matchesRes = await fetch("/api/matches");
+          allMatches = await matchesRes.json();
+          renderMatches();
+
+          const unverifiedNote =
+            data.unverified > 0
+              ? ` (${data.unverified} no se pudieron verificar por bloqueo del portal y se conservaron)`
+              : "";
+
+          showBanner(
+            "info",
+            `Revisión lista: ${data.checked} pendientes revisadas, ${data.discarded} movidas a descartadas${unverifiedNote}.`,
+          );
+        } catch {
+          showBanner("warn", "No se pudo conectar con el servidor local.");
+        } finally {
+          cleanupBtn.disabled = false;
+          cleanupBtn.textContent = "Limpiar vencidas";
+        }
+      });
+
+      list.addEventListener("click", async (e) => {
+        const btn = e.target.closest(".status-btn");
+        if (!btn) return;
+        const { id, status } = btn.dataset;
+
+        const res = await fetch(`/api/matches/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+
+        if (res.ok) {
+          const item = allMatches.find((m) => m.id === id);
+          if (item) item.status = status;
+          renderMatches();
+        }
+      });
+
+      queryInput.addEventListener("input", renderMatches);
+      statusFilter.addEventListener("change", renderMatches);
+
+      // Carga inicial y refresco automático de estado cada 30s (reactiva el botón al vencer la pausa)
+      loadAll();
+      setInterval(async () => {
+        try {
+          const res = await fetch("/api/status");
+          applyStatus(await res.json());
+        } catch {}
+      }, 30_000);
+    </script>
+  </body>
+</html>
