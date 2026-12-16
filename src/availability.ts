@@ -18,7 +18,8 @@ export async function checkJobUrlIsOpen(url: string): Promise<OpenCheckResult> {
     !url ||
     !url.startsWith("http") ||
     SKIP_CHECK_URLS.has(url) ||
-    url.includes("mail.google.com")
+    url.includes("mail.google.com") ||
+    url.includes("notifications.googleapis.com")
   ) {
     return { open: true, verified: false };
   }

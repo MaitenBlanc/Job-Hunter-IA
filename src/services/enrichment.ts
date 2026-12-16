@@ -62,10 +62,14 @@ export async function enrichAndFilterCandidates({
         continue;
       }
 
+      let redirectedToBlockedDomain = false;
       if (check.resolvedUrl) {
         const resolvedCleanUrl = normalizeJobUrl(check.resolvedUrl);
-        if (
-          resolvedCleanUrl &&
+        if (!resolvedCleanUrl) {
+          // Redirección a dominio descartado (ej. google.com/search desde alerta de Google Jobs):
+          // mantenemos la URL de alerta original y su snippet del correo.
+          redirectedToBlockedDomain = true;
+        } else if (
           resolvedCleanUrl !== job.url &&
           !SKIP_CHECK_URLS.has(resolvedCleanUrl)
         ) {
@@ -81,7 +85,7 @@ export async function enrichAndFilterCandidates({
         }
       }
 
-      const forceWebEnrich = alwaysEnrichIds.has(job.id);
+      const forceWebEnrich = alwaysEnrichIds.has(job.id) && !redirectedToBlockedDomain;
       let webDescription = "";
 
       if (forceWebEnrich) {
@@ -89,6 +93,7 @@ export async function enrichAndFilterCandidates({
           webDescription = check.extractedText;
         }
       } else if (
+        !redirectedToBlockedDomain &&
         job.cleanDescription.length < SHORT_SNIPPET_THRESHOLD &&
         check.extractedText &&
         check.extractedText.length > job.cleanDescription.length

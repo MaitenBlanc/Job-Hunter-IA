@@ -14,10 +14,30 @@ const JOB_LINK_PATTERNS = [
   /getonbrd\.com\/jobs\//i,
   /empleosit\.com\.ar\//i,
   /whatido\.tech\//i,
+  /boards\.greenhouse\.io\//i,
+  /jobs\.lever\.co\//i,
+  /jobs\.ashbyhq\.com\//i,
+  /hiringroom\.com\//i,
 ];
+
+const EMAIL_JOB_CLICK_PATTERNS = [
+  /^https?:\/\/notifications\.googleapis\.com\/email\/redirect/i,
+  /^https?:\/\/delivery\.bumeran\.com\//i,
+  /^https?:\/\/[^/]*whatjobs\.com\/jbe__cpl__/i,
+  /^https?:\/\/[^/]*trabajo\.org\/track\.php/i,
+];
+
+const NON_JOB_LINK_PATTERN =
+  /(?:play\.google\.com|apps\.apple\.com|candidato\.ar\.computrabajo\.com\/Candidate|linkedin\.com\/comm\/(?:feed|messaging|mynetwork|notifications|me|premium)|trabajo\.org\/(?:alerts|empleo-)|whatjobs\.com\/(?:jbeTracking|jbe_dashboard|member))/i;
 
 const GENERIC_CTA_PATTERN =
   /^(?:ver\s+(?:oferta|aviso|empleo|vacante|m[áa]s|detalles)|postular(?:me|se)?|aplicar(?:\s+ahora)?|ir\s+al\s+aviso|click\s+aqu[íi])$/i;
+
+const NON_JOB_ANCHOR_PATTERN =
+  /^(?:pol[íi]tica de privacidad|t[ée]rminos|condiciones|gestion[aá]r?\s+(?:tu\s+)?alerta|gestionar\s+preferencias|administrar?\s+alertas?|configurar\s+alertas?|explora(?:r)?\s+empleos|anular\s+(?:la\s+)?suscripci[óo]n|darme de baja|desuscribir|unsubscribe|ayuda|centro de ayuda|ver m[áa]s ofertas|sube tu cv|ver la comparaci[óo]n|probar premium|ver visitas|empleo\s+.+\s+cerca de)/i;
+
+const NON_JOB_SUBJECT_PATTERN =
+  /(?:han visitado tu perfil|viewed your profile|visualiz[aá] c[óo]mo te destacas|invitaci[óo]n a conectar)/i;
 
 type PostProcessAction = "read" | "trash" | "none";
 
@@ -49,8 +69,24 @@ function createImapClient(host: string, user: string, pass: string): ImapFlow {
   });
 }
 
+function unwrapEmailTrackingUrl(rawHref: string): string {
+  try {
+    const parsed = new URL(rawHref.trim());
+    if (parsed.hostname.includes("computrabajo.com")) {
+      const target = parsed.searchParams.get("url");
+      if (target && /^https?:\/\//i.test(target)) return target;
+    }
+  } catch {
+    return rawHref;
+  }
+  return rawHref;
+}
+
 export function canonicalizeEmailLink(rawHref: string): { id: string; url: string } | null {
-  const liMatch = rawHref.match(/linkedin\.com\/(?:comm\/)?jobs\/view\/(\d+)/i);
+  const unwrapped = unwrapEmailTrackingUrl(rawHref);
+  if (NON_JOB_LINK_PATTERN.test(unwrapped)) return null;
+
+  const liMatch = unwrapped.match(/linkedin\.com\/(?:comm\/)?jobs\/view\/(\d+)/i);
   if (liMatch) {
     return {
       id: `linkedin-job-${liMatch[1]}`,
@@ -58,10 +94,12 @@ export function canonicalizeEmailLink(rawHref: string): { id: string; url: strin
     };
   }
 
-  const normalized = normalizeJobUrl(rawHref);
-  if (!normalized || !JOB_LINK_PATTERNS.some((re) => re.test(normalized))) {
-    return null;
-  }
+  const normalized = normalizeJobUrl(unwrapped);
+  if (!normalized) return null;
+
+  const isKnownPortal = JOB_LINK_PATTERNS.some((re) => re.test(normalized));
+  const isClickTracker = EMAIL_JOB_CLICK_PATTERNS.some((re) => re.test(normalized));
+  if (!isKnownPortal && !isClickTracker) return null;
 
   return {
     id: `email-link-${hashJobUrl(normalized)}`,
@@ -99,9 +137,10 @@ function parseEmailMessage(
       if (!canonical) return;
       foundPortalLinksInHtml = true;
 
+      const anchorText = $(el).text().replace(/\s+/g, " ").trim();
+      if (anchorText.length < 4 || NON_JOB_ANCHOR_PATTERN.test(anchorText)) return;
       if (seenIds.has(canonical.id) || addedIds.has(canonical.id)) return;
 
-      const anchorText = $(el).text().replace(/\s+/g, " ").trim();
       const isUsefulAnchor =
         anchorText.length >= 6 && !GENERIC_CTA_PATTERN.test(anchorText);
       const title = isUsefulAnchor ? anchorText : subject;
@@ -124,7 +163,12 @@ function parseEmailMessage(
     });
   }
 
-  if (!foundPortalLinksInHtml && extracted.length === 0 && plainText.length >= 80) {
+  if (
+    !foundPortalLinksInHtml &&
+    extracted.length === 0 &&
+    plainText.length >= 80 &&
+    !NON_JOB_SUBJECT_PATTERN.test(subject)
+  ) {
     const msgKey =
       parsed.messageId || `${subject}-${parsed.date?.toISOString() ?? uid}`;
     const id = `email-msg-${hashJobUrl(msgKey)}`;
@@ -173,9 +217,9 @@ export async function fetchEmailJobs(seenIds: Set<string>): Promise<EmailFetchRe
 
     try {
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      const criteria = action === "none" ? { since } : { since, seen: false };
+      const criteria = action === "none" ? { since } : { seen: false };
       const searchResult = await client.search(criteria, { uid: true });
-      const uids = Array.isArray(searchResult) ? searchResult.slice(-20) : [];
+      const uids = Array.isArray(searchResult) ? searchResult.slice(-50) : [];
 
       if (uids.length === 0) {
         return { jobs: [], autoProcessedUids: [], jobIdsByUid };

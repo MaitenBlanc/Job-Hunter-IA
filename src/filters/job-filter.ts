@@ -39,7 +39,6 @@ const CLOSED_PHRASES = [
 ];
 
 const EXCLUDED_TITLE_WORDS = [
-  "senior",
   "sr.",
   "sr ",
   "staff",
@@ -53,7 +52,8 @@ const EXCLUDED_TITLE_WORDS = [
   "embedded c",
 ];
 
-const EXCLUDED_TITLE_BOUNDARY_RE = /\b(?:sr\.?|vp|ios|abap|cobol)\b/i;
+const EXCLUDED_TITLE_BOUNDARY_RE =
+  /(?:(?<!semi\s)(?<!semi-)\bsenior\b|\b(?:sr\.?|vp|ios|abap|cobol)\b)/i;
 
 const PORTUGUESE_BRAZIL_SIGNALS = [
   "experiência",

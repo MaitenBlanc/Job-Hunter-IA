@@ -20,6 +20,7 @@ export const JOB_SOURCES: JobSource[] = [
       return `Email (${process.env.EMAIL_MAILBOX || "Alertas-IT"})`;
     },
     preferWebEnrichment: true,
+    priorityAll: true,
     fetch: createEmailJobSource,
   },
   { name: "LinkedIn Posts", fetch: fetchLinkedInPosts },

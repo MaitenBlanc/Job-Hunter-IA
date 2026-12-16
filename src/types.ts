@@ -83,5 +83,6 @@ export interface JobSource {
   readonly name: string;
   readonly preferWebEnrichment?: boolean;
   readonly skipOpenCheck?: boolean;
+  readonly priorityAll?: boolean;
   fetch: (seenIds: Set<string>) => Promise<RawJob[] | CollectedSourceResult>;
 }

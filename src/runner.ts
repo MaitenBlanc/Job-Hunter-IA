@@ -55,7 +55,8 @@ async function collectAllCandidates(
   seenIds: Set<string>,
   existingUrls: Set<string>,
 ): Promise<{
-  candidates: RawJob[];
+  priorityCandidates: RawJob[];
+  portalCandidates: RawJob[];
   seenUrls: Set<string>;
   alwaysEnrichIds: Set<string>;
   skipOpenCheckIds: Set<string>;
@@ -70,7 +71,8 @@ async function collectAllCandidates(
 
   const seenCandidateIds = new Set<string>();
   const seenUrls = new Set<string>(existingUrls);
-  const buckets: Array<{ name: string; jobs: RawJob[] }> = [];
+  const priorityBuckets: Array<{ name: string; jobs: RawJob[] }> = [];
+  const portalBuckets: Array<{ name: string; jobs: RawJob[] }> = [];
   const alwaysEnrichIds = new Set<string>();
   const skipOpenCheckIds = new Set<string>();
   const dedupedIds = new Set<string>();
@@ -79,9 +81,11 @@ async function collectAllCandidates(
 
   for (const [index, result] of settled.entries()) {
     const source = JOB_SOURCES[index];
+    const targetBuckets = source.priorityAll ? priorityBuckets : portalBuckets;
+
     if (result.status === "rejected") {
       console.error(`Error en ${source.name}:`, result.reason);
-      buckets.push({ name: source.name, jobs: [] });
+      targetBuckets.push({ name: source.name, jobs: [] });
       continue;
     }
 
@@ -114,19 +118,21 @@ async function collectAllCandidates(
       uniqueForSource.push({ ...job, url: cleanUrl });
     }
 
-    buckets.push({ name: source.name, jobs: uniqueForSource });
+    targetBuckets.push({ name: source.name, jobs: uniqueForSource });
   }
 
+  const allBuckets = [...priorityBuckets, ...portalBuckets];
   console.log(
-    `Ofertas nuevas por fuente -> ${buckets.map((b) => `${b.name}: ${b.jobs.length}`).join(" | ")}`,
+    `Ofertas nuevas por fuente -> ${allBuckets.map((b) => `${b.name}: ${b.jobs.length}`).join(" | ")}`,
   );
 
   const sourceSummary = formatCountMap(
-    buckets.map((b) => ({ name: b.name, count: b.jobs.length })),
+    allBuckets.map((b) => ({ name: b.name, count: b.jobs.length })),
   );
 
   return {
-    candidates: interleaveBuckets(buckets),
+    priorityCandidates: interleaveBuckets(priorityBuckets),
+    portalCandidates: interleaveBuckets(portalBuckets),
     seenUrls,
     alwaysEnrichIds,
     skipOpenCheckIds,
@@ -180,17 +186,33 @@ export async function runJobSearch(): Promise<SearchResult> {
     finalizers = collected.finalizers;
     dedupedIds = collected.dedupedIds;
 
+    const totalCandidates =
+      collected.priorityCandidates.length + collected.portalCandidates.length;
     const remainingDailyCalls = Math.max(0, DAILY_CALL_LIMIT - state.callsToday);
-    const maxJobs = Math.min(MAX_JOBS_PER_RUN, remainingDailyCalls * BATCH_SIZE);
+    const maxTotalBudget = remainingDailyCalls * BATCH_SIZE;
 
-    const eligible = await enrichAndFilterCandidates({
-      candidates: collected.candidates,
+    // 1) Procesamos todas las ofertas de fuentes prioritarias (ej. correos de alerta)
+    const eligiblePriority = await enrichAndFilterCandidates({
+      candidates: collected.priorityCandidates,
       seenIds,
       seenUrls: collected.seenUrls,
-      maxJobs,
+      maxJobs: Math.min(collected.priorityCandidates.length, maxTotalBudget),
       alwaysEnrichIds: collected.alwaysEnrichIds,
       skipOpenCheckIds: collected.skipOpenCheckIds,
     });
+
+    // 2) Con el cupo restante para portales, procesamos las demás fuentes
+    const remainingBudget = Math.max(0, maxTotalBudget - eligiblePriority.length);
+    const eligiblePortals = await enrichAndFilterCandidates({
+      candidates: collected.portalCandidates,
+      seenIds,
+      seenUrls: collected.seenUrls,
+      maxJobs: Math.min(MAX_JOBS_PER_RUN, remainingBudget),
+      alwaysEnrichIds: collected.alwaysEnrichIds,
+      skipOpenCheckIds: collected.skipOpenCheckIds,
+    });
+
+    const eligible = [...eligiblePriority, ...eligiblePortals];
 
     const analyzedBySource = new Map<string, number>();
     const analysisResult = await analyzeEligibleJobs({
@@ -217,7 +239,7 @@ export async function runJobSearch(): Promise<SearchResult> {
         : "";
 
     state.lastRunAt = new Date().toISOString();
-    state.lastSummary = `Analizadas ${analysisResult.analyzed} de ${collected.candidates.length} ofertas nuevas. Coincidencias: ${matches.length}${breakdownNote}.`;
+    state.lastSummary = `Analizadas con IA ${analysisResult.analyzed} de ${totalCandidates} ofertas nuevas. Coincidencias: ${matches.length}${breakdownNote}.`;
 
     await persistProgress();
     persisted = true;
@@ -241,7 +263,7 @@ export async function runJobSearch(): Promise<SearchResult> {
       ok: !state.blockedUntil,
       newMatches: matches.length,
       analyzed: analysisResult.analyzed,
-      totalCandidates: collected.candidates.length,
+      totalCandidates,
       matches: summaryList,
       availability: await getSearchAvailability(),
     };
